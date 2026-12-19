@@ -1,6 +1,6 @@
 # Template Plugin
 
-Minimal raw-zip starter plugin for Instatic. Use this when you want to inspect the runtime `plugin.json` shape directly; new TypeScript-authored plugins should usually start with `bun instatic-plugin init`.
+Minimal raw-zip starter plugin for Instatic. Use this when you want to inspect the runtime `plugin.json` shape directly; new TypeScript-authored plugins should usually start with `instatic-plugin init`.
 
 ## Quick start
 
@@ -10,6 +10,8 @@ cp -r examples/plugins/template my-plugin
 
 # 2. Edit plugin.json
 #    Change id, name, description, author, and the permissions your plugin needs.
+#    Optionally add "minHostVersion": "1.3.0" (plain major.minor.patch): the
+#    oldest Instatic release the plugin runs on. Older sites refuse to install it.
 
 # 3. Edit editor/index.js and server/index.js
 #    Implement your activate() / deactivate() logic.
@@ -244,6 +246,10 @@ await api.cms.media.upsert({
 ```
 
 The path is package-relative. Plugins cannot read arbitrary host filesystem paths through this API.
+
+## Sending a member a sign-in email
+
+With `members.write` and `mail.send`, a plugin can call `api.cms.members.sendSignInLink(memberId, reference)`. Use a stable reference, such as the ID of an enrollment in a course. If the plugin retries the call for the same enrollment and member, the original link stays valid. Instatic sends the email directly to the member.
 
 ## Further reading
 

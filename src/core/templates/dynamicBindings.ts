@@ -30,7 +30,7 @@ import { renderMarkdownToHtml } from '@core/markdown/renderMarkdown'
 import { isRichtextPropKey, RICHTEXT_CONTENT_CONFIG, sanitizeRichtext } from '@core/sanitize'
 import type { TemplateRenderDataContext } from './renderDataContext'
 
-export type { TemplateMediaAsset, TemplateRenderDataContext } from './renderDataContext'
+export type { TemplateRenderDataContext } from './renderDataContext'
 import {
   containsTokens,
   interpolateTokens,
@@ -68,19 +68,6 @@ function resolveBindingValue(
   if (!frame) return undefined
 
   const value = walkFieldPath(frame, binding.field)
-
-  // Media shim: a `format: 'media'` binding promises the destination prop a
-  // served URL, but a custom media cell stores the bare ASSET ID. Values that
-  // already carry a path or URL (the pre-materialised aliases like
-  // `featuredMediaPath`, or an external URL) pass through untouched; a bare
-  // reference is translated through the context's media lookup. A miss
-  // (deleted asset, or a surface without a lookup) resolves as "missing" so
-  // the caller's fallback strategy applies instead of the raw id leaking
-  // into `src` attributes.
-  if (binding.format === 'media' && typeof value === 'string' && value !== '') {
-    if (value.includes('/') || value.includes(':')) return value
-    return context.media?.get(value)?.publicPath
-  }
 
   // Markdown shim: when a `format: 'html'` binding targets the `body` cell
   // (post-type rows) or lands in a richtext-typed prop (`html`, `*richtext`,

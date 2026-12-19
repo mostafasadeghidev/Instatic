@@ -36,10 +36,12 @@ interface Capability {
 
 const CAPABILITIES: Capability[] = [
   {
+    // Fork-only: #883 took the rest of #334 and left this part out. Templates
+    // on live installations bind an outlet to a field other than `body`.
     pr: '#334',
-    what: 'a format:media binding resolves an asset id to its served URL',
+    what: 'a persisted html binding on an outlet wins over the entry body',
     file: 'src/core/templates/dynamicBindings.ts',
-    marker: "format === 'media'",
+    marker: '{ html: OUTLET_BODY_BINDING, ...node.dynamicBindings }',
   },
   {
     pr: '#336',

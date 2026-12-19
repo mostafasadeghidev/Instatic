@@ -83,53 +83,6 @@ describe('dynamic template rendering', () => {
     expect(props.src).toBe('/uploads/body-hero.jpg')
   })
 
-  it('translates a bare media reference (custom media cell id) through the context media lookup', () => {
-    const itemWithCustomMediaCell: LoopItem = {
-      ...currentEntry,
-      fields: { ...currentEntry.fields, thumbnail: 'asset_123' },
-    }
-    const props = resolveDynamicProps(
-      { src: '' },
-      { src: { source: 'currentEntry', field: 'thumbnail', format: 'media' } },
-      {
-        entryStack: [itemWithCustomMediaCell],
-        media: new Map([['asset_123', { publicPath: '/uploads/thumb.jpg' }]]),
-      },
-    )
-
-    expect(props.src).toBe('/uploads/thumb.jpg')
-  })
-
-  it('keeps the static fallback when a media reference cannot be resolved', () => {
-    const itemWithCustomMediaCell: LoopItem = {
-      ...currentEntry,
-      fields: { ...currentEntry.fields, thumbnail: 'asset_deleted' },
-    }
-    // No media lookup on the context (and the id is not a path) — the raw id
-    // must never leak into the prop; the static value wins instead.
-    const props = resolveDynamicProps(
-      { src: '/placeholder.png' },
-      { src: { source: 'currentEntry', field: 'thumbnail', format: 'media' } },
-      { entryStack: [itemWithCustomMediaCell] },
-    )
-
-    expect(props.src).toBe('/placeholder.png')
-  })
-
-  it('passes external URLs in media bindings through without a lookup', () => {
-    const itemWithExternalUrl: LoopItem = {
-      ...currentEntry,
-      fields: { ...currentEntry.fields, thumbnail: 'https://cdn.example.com/thumb.jpg' },
-    }
-    const props = resolveDynamicProps(
-      { src: '' },
-      { src: { source: 'currentEntry', field: 'thumbnail', format: 'media' } },
-      { entryStack: [itemWithExternalUrl], media: new Map() },
-    )
-
-    expect(props.src).toBe('https://cdn.example.com/thumb.jpg')
-  })
-
   it('resolves parentEntry from the frame below the stack top', () => {
     const outer: LoopItem = {
       id: 'outer',
@@ -264,58 +217,6 @@ describe('dynamic template rendering', () => {
     expect(props.html).toContain('<h2>Section</h2>')
   })
 
-  it('publishes a bound custom media cell as the asset URL through publishPage', () => {
-    const imageModule = makeModule('test.image', {
-      schema: { src: { type: 'image', label: 'Image' } },
-      render: (props) => ({
-        html: `<img src="${String((props as { src?: string }).src ?? '')}">`,
-      }),
-    })
-    const registry = makeRegistry({
-      'base.body': makeModule('base.body', {
-        canHaveChildren: true,
-        render: (_props, children) => ({ html: `<main>${children.join('')}</main>` }),
-      }),
-      'test.image': imageModule,
-    })
-    const itemWithCustomMediaCell: LoopItem = {
-      ...currentEntry,
-      fields: { ...currentEntry.fields, thumbnail: 'asset_123' },
-    }
-    const page = makePage({
-      root: { moduleId: 'base.body', props: {}, children: ['img'] },
-      img: {
-        moduleId: 'test.image',
-        props: { src: '' },
-        dynamicBindings: {
-          src: { source: 'currentEntry', field: 'thumbnail', format: 'media' },
-        },
-      },
-    })
-
-    const { html } = publishPage(page, makeSite(), registry, {
-      templateContext: { entryStack: [itemWithCustomMediaCell] },
-      mediaAssets: new Map([
-        [
-          'asset_123',
-          {
-            publicPath: '/uploads/thumb.jpg',
-            mimeType: 'image/jpeg',
-            width: 800,
-            height: 600,
-            altText: 'Thumb',
-            blurHash: null,
-            variants: [],
-            posterPath: null,
-          },
-        ],
-      ]),
-    })
-
-    expect(html).toContain('<img src="/uploads/thumb.jpg">')
-    expect(html).not.toContain('asset_123')
-  })
-
   it('renders markdown when a token resolves into a richtext-typed prop', () => {
     // Legacy template shape (still used in dev DBs): the `base.outlet`
     // node carries a static `html: "{currentEntry.body}"` prop and no
@@ -354,6 +255,20 @@ describe('dynamic template rendering', () => {
     // No <p> wrapper around the title — these props are not richtext.
     expect(props.text).toBe('Dynamic Post')
     expect(props.label).toBe('Dynamic Post')
+  })
+
+  it('keeps resolving a body token already stored in a plain-text prop', () => {
+    // The binding picker no longer offers rich text fields for plain-text
+    // props (issue 687 part A), but templates saved before that still hold
+    // the token. It resolves exactly as it always did: the markdown source,
+    // not rendered and not dropped.
+    const props = resolveDynamicProps(
+      { text: 'Intro: {currentEntry.body}' },
+      undefined,
+      { entryStack: [currentEntry] },
+    )
+
+    expect(props.text).toBe('Intro: ## Heading\n\nBody text')
   })
 
   it('passes through HTML stored in the body cell unchanged via markdown render', () => {
